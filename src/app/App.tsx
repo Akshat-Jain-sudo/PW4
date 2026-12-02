@@ -276,19 +276,24 @@ export function App() {
       });
     };
 
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
       engine.interactionController.setAttractMode(false);
+      if (e.pointerType === 'touch') {
+        engine.interactionController.clearPointer();
+      }
     };
 
     window.addEventListener('pointermove', onMove, { passive: true });
     document.addEventListener('pointerleave', onLeave);
     window.addEventListener('pointerdown', onDown);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     return () => {
       window.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerleave', onLeave);
       window.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
   }, [engine]);
 

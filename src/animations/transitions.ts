@@ -29,6 +29,18 @@ export class ParticleTransitionChoreographer {
   private reducedMotion = false;
   private easterEgg: EasterEggMode = 'none';
   private easterMorph = 0;
+  /** Real normalized scroll anchors [0..1] for each section */
+  private sectionAnchors: number[] = [0, 0.16, 0.33, 0.5, 0.72, 0.9];
+
+  public setSectionAnchors(anchors: number[]): void {
+    if (anchors.length !== ORDERED_SECTIONS.length) return;
+    // Ensure strictly non-decreasing anchors in [0..1]
+    const sanitized = anchors.map((a, idx) => {
+      const clamped = Math.max(0, Math.min(1, a));
+      return idx === 0 ? 0 : Math.max(clamped, anchors[idx - 1]);
+    });
+    this.sectionAnchors = sanitized;
+  }
 
   public setReducedMotion(v: boolean): void {
     this.reducedMotion = v;
@@ -63,6 +75,24 @@ export class ParticleTransitionChoreographer {
     this.easterMorph = Math.max(0, Math.min(1, morph));
   }
 
+  /** Maps raw scrollProgress [0..1] onto continuous section-space [0..5] using real DOM anchors */
+  private mapScrollToSectionAxis(scrollP: number): number {
+    const anchors = this.sectionAnchors;
+    if (scrollP <= anchors[0]) return 0;
+    const lastIdx = anchors.length - 1;
+    if (scrollP >= anchors[lastIdx]) return lastIdx;
+
+    for (let i = 0; i < lastIdx; i++) {
+      const a0 = anchors[i];
+      const a1 = anchors[i + 1];
+      if (scrollP <= a1) {
+        const span = Math.max(0.0001, a1 - a0);
+        return i + (scrollP - a0) / span;
+      }
+    }
+    return lastIdx;
+  }
+
   public evaluate(): EvaluatedTransition {
     const projectTargetKey = `projects-${this.activeProjectId}`;
     const prevProjectKey = `projects-${this.prevProjectId}`;
@@ -83,12 +113,13 @@ export class ParticleTransitionChoreographer {
     }
 
     const totalSegs = ORDERED_SECTIONS.length - 1; // 5
-    const scaled = this.scrollProgress * totalSegs; // 0..5
+    const scaled = this.mapScrollToSectionAxis(this.scrollProgress); // 0..5 aligned to DOM anchors
     const segIdx = Math.min(totalSegs - 1, Math.floor(scaled));
     const local = scaled - segIdx;
 
-    const morphStart = 0.18;
-    const morphEnd = 0.76;
+    // Hold settled plateau at start of section (0..0.28), morph smoothly (0.28..0.86), settle at arrival (0.86..1.0)
+    const morphStart = 0.28;
+    const morphEnd = 0.86;
     let segMorph: number;
     if (this.reducedMotion) {
       segMorph = local < 0.5 ? 0 : 1;
@@ -108,8 +139,8 @@ export class ParticleTransitionChoreographer {
     let morph = segMorph;
 
     const settledInProjects =
-      (rawFrom === 'projects' && segMorph < 0.08) ||
-      (rawTo === 'projects' && segMorph > 0.92);
+      (rawFrom === 'projects' && segMorph < 0.12) ||
+      (rawTo === 'projects' && segMorph > 0.88);
 
     if (
       settledInProjects &&
@@ -124,7 +155,6 @@ export class ParticleTransitionChoreographer {
     const activeSectionIndex = segMorph < 0.5 ? segIdx : segIdx + 1;
     const dominantId = morph < 0.5 ? fromId : toId;
 
-    // Easter egg override for "royal" crown or 3s logo hover shield
     if (this.easterEgg === 'crown' && this.easterMorph > 0.001) {
       fromId = dominantId;
       toId = 'crown';
@@ -165,11 +195,11 @@ export class ParticleTransitionChoreographer {
       };
     }
 
-    const band = (center: number, radius = 0.62) => {
+    const band = (center: number, radius = 0.58) => {
       const dist = Math.abs(scaledScroll - center);
       if (dist >= radius) return 0;
       const t = 1 - dist / radius;
-      return Math.min(1, Math.max(0, t * 1.48));
+      return Math.min(1, Math.max(0, t * 1.55));
     };
 
     const heroReady =

@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import type { ParticleTransitionChoreographer } from './transitions';
+import { ORDERED_SECTIONS, type ParticleTransitionChoreographer } from './transitions';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -11,6 +11,21 @@ export interface ScrollChoreographyParams {
   scrollVelocityRef: React.MutableRefObject<number>;
   progressBarRef: React.RefObject<HTMLDivElement | null>;
   onEarlyScrollUnlock: () => void;
+}
+
+function measureSectionAnchors(): number[] {
+  const maxScroll = Math.max(
+    1,
+    document.documentElement.scrollHeight - window.innerHeight
+  );
+  return ORDERED_SECTIONS.map((id, idx) => {
+    if (idx === 0) return 0;
+    const el = document.getElementById(id);
+    if (!el) return idx / (ORDERED_SECTIONS.length - 1);
+    const rect = el.getBoundingClientRect();
+    const absTop = rect.top + window.scrollY;
+    return Math.max(0, Math.min(1, absTop / maxScroll));
+  });
 }
 
 export function initScrollChoreography(params: ScrollChoreographyParams): {
@@ -30,7 +45,7 @@ export function initScrollChoreography(params: ScrollChoreographyParams): {
   const lenis = reducedMotion
     ? null
     : new Lenis({
-        duration: 1.18,
+        duration: 1.15,
         easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
         smoothWheel: true,
         touchMultiplier: 1.35,
@@ -42,7 +57,7 @@ export function initScrollChoreography(params: ScrollChoreographyParams): {
         if (typeof value === 'number') {
           lenis.scrollTo(value, { immediate: true });
         }
-        return lenis.scroll;
+        return window.scrollY;
       },
       getBoundingClientRect() {
         return {
@@ -52,7 +67,7 @@ export function initScrollChoreography(params: ScrollChoreographyParams): {
           height: window.innerHeight,
         };
       },
-      pinType: 'fixed',
+      pinType: 'transform',
     });
 
     lenis.on('scroll', ScrollTrigger.update);
@@ -67,11 +82,18 @@ export function initScrollChoreography(params: ScrollChoreographyParams): {
     gsap.ticker.lagSmoothing(0);
   }
 
+  const syncAnchors = () => {
+    choreographer.setSectionAnchors(measureSectionAnchors());
+  };
+
+  syncAnchors();
+
   const masterTrigger = ScrollTrigger.create({
     trigger: scroller,
     start: 'top top',
-    end: 'bottom bottom',
+    end: () => `+=${Math.max(1, scroller.scrollHeight - window.innerHeight)}`,
     scrub: true,
+    onRefresh: syncAnchors,
     onUpdate: (self) => {
       choreographer.setScrollProgress(self.progress);
       scrollVelocityRef.current = self.getVelocity() / 1800;
@@ -86,12 +108,32 @@ export function initScrollChoreography(params: ScrollChoreographyParams): {
     },
   });
 
+  // Sync initial scroll position if reloaded mid-page
+  const initialMax = Math.max(1, scroller.scrollHeight - window.innerHeight);
+  const initialProgress = Math.max(0, Math.min(1, window.scrollY / initialMax));
+  if (initialProgress > 0.015) {
+    choreographer.setScrollProgress(initialProgress);
+    onEarlyScrollUnlock();
+    if (progressBarRef.current) {
+      progressBarRef.current.style.transform = `scaleX(${initialProgress.toFixed(4)})`;
+    }
+  }
+
+  const resizeObserver =
+    typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => {
+          syncAnchors();
+          ScrollTrigger.refresh();
+        })
+      : null;
+  resizeObserver?.observe(document.body);
+
   ScrollTrigger.refresh();
 
   return {
     scrollToSection: (el: HTMLElement) => {
       if (lenis) {
-        lenis.scrollTo(el, { duration: 1.35 });
+        lenis.scrollTo(el, { duration: 1.3 });
       } else {
         el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
       }
@@ -105,6 +147,7 @@ export function initScrollChoreography(params: ScrollChoreographyParams): {
       }
     },
     cleanup: () => {
+      resizeObserver?.disconnect();
       masterTrigger.kill();
       if (lenis) {
         gsap.ticker.remove(onTick);

@@ -145,6 +145,7 @@ export function ParticleSystem({
   }, [gl]);
 
   const targetZRef = useRef(9.6);
+  const lookAtTargetRef = useRef(new THREE.Vector3(0, 0, -0.4));
   useEffect(() => {
     const aspect = size.width / Math.max(size.height, 1);
     targetZRef.current =
@@ -154,10 +155,17 @@ export function ParticleSystem({
   useFrame((state, delta) => {
     if (isTabHiddenRef.current) return;
 
+    const dt = Math.min(delta, 0.05);
     const elapsed = state.clock.getElapsedTime();
     const snapshot = choreographer.evaluate();
 
     engine.morphController.morphTo(snapshot.fromId, snapshot.toId, snapshot.morph);
+
+    // Decay scroll velocity smoothly to 0 when visitor stops scrolling
+    scrollVelocityRef.current *= Math.exp(-dt * 10);
+    if (Math.abs(scrollVelocityRef.current) < 0.001) {
+      scrollVelocityRef.current = 0;
+    }
 
     // Log renderer.info in dev when active target changes to verify constant particle count
     if (import.meta.env.DEV && loggedDevInfoRef.current !== snapshot.toId) {
@@ -184,7 +192,7 @@ export function ParticleSystem({
     }
 
     const wave = engine.interactionController.step(
-      delta,
+      dt,
       state.camera,
       !settings.reducedMotion
     );
@@ -220,17 +228,23 @@ export function ParticleSystem({
     let targetCamX = 0;
     let targetCamY = 0;
     let targetCamZ = targetZRef.current;
+    let lookX = 0;
+    let lookY = 0;
+    let lookZ = -0.4;
 
     if (easterEgg === 'konami') {
       targetCamX = Math.sin(elapsed * 1.4) * 3.2;
       targetCamY = 0.8 + Math.cos(elapsed * 1.1) * 0.6;
       targetCamZ = 4.2;
+      lookZ = -2.2;
     } else if (hoveredSkillId && skillsAssembly > 0.5) {
       const node = engine.skillNodes.find((n) => n.id.startsWith(hoveredSkillId));
       if (node) {
         targetCamX = node.position[0] * 0.24;
         targetCamY = node.position[1] * 0.24;
         targetCamZ = targetZRef.current - 0.65;
+        lookX = node.position[0] * 0.14;
+        lookY = node.position[1] * 0.14;
       }
     } else if (!settings.reducedMotion) {
       const parallax = settings.tier === 'mobile' ? 0.14 : 0.3;
@@ -240,23 +254,30 @@ export function ParticleSystem({
         engine.interactionController.ndcY * parallax * 0.65 + Math.cos(elapsed * 0.14) * 0.08;
     }
 
-    state.camera.position.x += (targetCamX - state.camera.position.x) * Math.min(1, delta * 3.2);
-    state.camera.position.y += (targetCamY - state.camera.position.y) * Math.min(1, delta * 3.2);
-    state.camera.position.z += (targetCamZ - state.camera.position.z) * Math.min(1, delta * 3.5);
-    state.camera.lookAt(0, 0, -1.2);
+    state.camera.position.x += (targetCamX - state.camera.position.x) * Math.min(1, dt * 3.2);
+    state.camera.position.y += (targetCamY - state.camera.position.y) * Math.min(1, dt * 3.2);
+    state.camera.position.z += (targetCamZ - state.camera.position.z) * Math.min(1, dt * 3.5);
+    lookAtTargetRef.current.x += (lookX - lookAtTargetRef.current.x) * Math.min(1, dt * 3.5);
+    lookAtTargetRef.current.y += (lookY - lookAtTargetRef.current.y) * Math.min(1, dt * 3.5);
+    lookAtTargetRef.current.z += (lookZ - lookAtTargetRef.current.z) * Math.min(1, dt * 3.5);
+    state.camera.lookAt(lookAtTargetRef.current);
 
     if (groupRef.current) {
       if (easterEgg === 'shield') {
-        groupRef.current.rotation.z += delta * 2.2;
+        groupRef.current.rotation.z += dt * 2.2;
       } else {
-        groupRef.current.rotation.z += (0 - groupRef.current.rotation.z) * Math.min(1, delta * 4);
+        groupRef.current.rotation.z += (0 - groupRef.current.rotation.z) * Math.min(1, dt * 4);
       }
-      groupRef.current.rotation.y = settings.reducedMotion
+      const targetRotY = settings.reducedMotion
         ? 0
         : engine.interactionController.ndcX * 0.028;
-      groupRef.current.rotation.x = settings.reducedMotion
+      const targetRotX = settings.reducedMotion
         ? 0
         : -engine.interactionController.ndcY * 0.02;
+      groupRef.current.rotation.y +=
+        (targetRotY - groupRef.current.rotation.y) * Math.min(1, dt * 5);
+      groupRef.current.rotation.x +=
+        (targetRotX - groupRef.current.rotation.x) * Math.min(1, dt * 5);
     }
 
     onEvaluatedFrame?.(snapshot);
