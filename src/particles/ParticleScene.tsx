@@ -1,60 +1,67 @@
 import { Canvas } from '@react-three/fiber';
-import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
-import type { ParticleTransitionManager } from '../animations/transitions';
-import type { ImperialRecord } from '../data/achievements';
-import type { ProfileData } from '../data/profile';
-import type { ProjectItem } from '../data/projects';
-import type { SkillCategoryData } from '../data/skills';
+import { Bloom, EffectComposer, SMAA, Vignette } from '@react-three/postprocessing';
+import type { EvaluatedTransition, ParticleTransitionChoreographer } from '../animations/transitions';
 import { RoyalEnvironment } from '../environment/RoyalEnvironment';
-import type { ParticleInteractionController } from './ParticleInteractionController';
+import { ROYAL_TOKENS } from '../utils/math';
+import type { ParticleEngine, QualitySettings } from './ParticleEngine';
 import { ParticleSystem } from './ParticleSystem';
-import type { MorphState, QualityProfile } from './types';
 
 export interface ParticleSceneProps {
-  profile: ProfileData;
-  skills: SkillCategoryData[];
-  projects: ProjectItem[];
-  achievementsHeading: string;
-  records: ImperialRecord[];
-  contactHeading: string;
-  quality: QualityProfile;
-  transitionManager: ParticleTransitionManager;
-  interactionController: ParticleInteractionController;
+  engine: ParticleEngine;
+  settings: QualitySettings;
+  choreographer: ParticleTransitionChoreographer;
   scrollVelocityRef: React.MutableRefObject<number>;
   isTabHiddenRef: React.MutableRefObject<boolean>;
-  onMorphFrame?: (state: MorphState) => void;
+  onEvaluatedFrame?: (snapshot: EvaluatedTransition) => void;
 }
 
-export function ParticleScene(props: ParticleSceneProps) {
-  const { quality, isTabHiddenRef } = props;
-
+export function ParticleScene({
+  engine,
+  settings,
+  choreographer,
+  scrollVelocityRef,
+  isTabHiddenRef,
+  onEvaluatedFrame,
+}: ParticleSceneProps) {
   return (
-    <div className="royal-canvas-layer" aria-hidden="true">
+    <div className="canvas-stage-root" aria-hidden="true">
       <Canvas
-        shadows={quality.tier === 'desktop'}
-        dpr={quality.dpr}
+        shadows={settings.tier === 'desktop' && !settings.reducedMotion}
+        dpr={settings.dpr}
         camera={{ position: [0, 0, 9.6], fov: 45, near: 0.1, far: 65 }}
         gl={{
-          antialias: quality.tier === 'desktop',
+          antialias: settings.tier === 'desktop',
           alpha: false,
           powerPreference: 'high-performance',
         }}
-        style={{ background: '#080706' }}
+        style={{ background: ROYAL_TOKENS.bgPrimary }}
       >
-        <RoyalEnvironment quality={quality} isTabHiddenRef={isTabHiddenRef} />
+        <RoyalEnvironment
+          enableShadows={settings.tier === 'desktop' && !settings.reducedMotion}
+          enableReflections={settings.enableReflections}
+          isReducedMotion={settings.reducedMotion}
+          isTabHiddenRef={isTabHiddenRef}
+        />
 
-        <ParticleSystem {...props} />
+        <ParticleSystem
+          engine={engine}
+          settings={settings}
+          choreographer={choreographer}
+          scrollVelocityRef={scrollVelocityRef}
+          isTabHiddenRef={isTabHiddenRef}
+          onEvaluatedFrame={onEvaluatedFrame}
+        />
 
-        {quality.enablePostprocessing && (
+        {settings.enablePostprocessing && (
           <EffectComposer multisampling={0}>
-            {/* Restrained metallic bloom — avoids overexposure while catching champagne gold glints */}
             <Bloom
-              intensity={0.38}
-              luminanceThreshold={0.62}
+              intensity={0.34}
+              luminanceThreshold={0.64}
               luminanceSmoothing={0.32}
               mipmapBlur
             />
-            <Vignette eskil={false} offset={0.24} darkness={0.65} />
+            <Vignette eskil={false} offset={0.24} darkness={0.68} />
+            <SMAA />
           </EffectComposer>
         )}
       </Canvas>

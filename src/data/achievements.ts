@@ -1,68 +1,75 @@
-export interface ImperialRecord {
+export interface AchievementRecord {
   id: string;
-  platform: 'LeetCode' | 'CodeChef' | 'GitHub' | 'Kaggle' | 'Certifications' | 'Academic';
-  headline: string;
-  metricValue: string;
-  metricLabel: string;
+  platform: 'LeetCode' | 'CodeChef' | 'GitHub' | 'Kaggle' | 'Certifications' | 'Academic Honors';
+  title: string;
+  numericValue: number;
+  numericSuffix: string;
+  placeholderBadge: string;
   detail: string;
-  profileUrl?: string;
+  url: string;
 }
 
 export const ACHIEVEMENTS_HEADING = 'ACHIEVEMENTS';
 
-export const IMPERIAL_RECORDS: ImperialRecord[] = [
+export const ACHIEVEMENT_RECORDS: AchievementRecord[] = [
   {
     id: 'leetcode',
     platform: 'LeetCode',
-    headline: 'Algorithmic Problem Solving',
-    metricValue: 'EDIT',
-    metricLabel: 'Solved / Rating',
-    detail: 'Update with your verified LeetCode handle, problems solved, and contest rating.',
-    profileUrl: '',
+    title: 'Algorithmic Problem Solving',
+    numericValue: 0,
+    numericSuffix: '+',
+    placeholderBadge: '[EDIT ME]',
+    detail: '[EDIT ME] Add verified problems solved, contest rating, and LeetCode profile URL.',
+    url: '',
   },
   {
     id: 'codechef',
     platform: 'CodeChef',
-    headline: 'Competitive Programming',
-    metricValue: 'EDIT',
-    metricLabel: 'Division / Stars',
-    detail: 'Update with your verified CodeChef handle, star tier, and peak rating.',
-    profileUrl: '',
+    title: 'Competitive Programming',
+    numericValue: 0,
+    numericSuffix: '★',
+    placeholderBadge: '[EDIT ME]',
+    detail: '[EDIT ME] Add verified CodeChef star tier, peak rating, and handle URL.',
+    url: '',
   },
   {
     id: 'github',
     platform: 'GitHub',
-    headline: 'Open Source & Repositories',
-    metricValue: 'EDIT',
-    metricLabel: 'Public Repos / Commits',
-    detail: 'Update with your verified GitHub username and repository highlights.',
-    profileUrl: '',
+    title: 'Open Source & Repositories',
+    numericValue: 0,
+    numericSuffix: '+',
+    placeholderBadge: '[EDIT ME]',
+    detail: '[EDIT ME] Add verified repository count, contributions, and GitHub URL.',
+    url: '',
   },
   {
     id: 'kaggle',
     platform: 'Kaggle',
-    headline: 'Data Science & ML Notebooks',
-    metricValue: 'EDIT',
-    metricLabel: 'Tier / Competitions',
-    detail: 'Update with your verified Kaggle profile, notebooks, or competition standings.',
-    profileUrl: '',
+    title: 'Data Science & ML Notebooks',
+    numericValue: 0,
+    numericSuffix: '',
+    placeholderBadge: '[EDIT ME]',
+    detail: '[EDIT ME] Add verified Kaggle tier, notebooks, and competition profile URL.',
+    url: '',
   },
   {
     id: 'certifications',
     platform: 'Certifications',
-    headline: 'Technical Credentials',
-    metricValue: 'EDIT',
-    metricLabel: 'Verified Count',
-    detail: 'Add verified coursework or industry certifications with issuing institutions.',
-    profileUrl: '',
+    title: 'Verified Credentials',
+    numericValue: 0,
+    numericSuffix: '',
+    placeholderBadge: '[EDIT ME]',
+    detail: '[EDIT ME] Add verified technical certifications and issuing organizations.',
+    url: '',
   },
   {
     id: 'academic',
-    platform: 'Academic',
-    headline: 'Delhi Technological University',
-    metricValue: 'DTU IT',
-    metricLabel: 'B.Tech Standing',
-    detail: 'B.Tech in Information Technology — add verified CGPA, honors, or society leadership.',
-    profileUrl: '',
+    platform: 'Academic Honors',
+    title: 'B.Tech IT · Delhi Technological University',
+    numericValue: 0,
+    numericSuffix: '',
+    placeholderBadge: '[EDIT ME]',
+    detail: '[EDIT ME] Add verified CGPA, academic honors, or society leadership at DTU.',
+    url: '',
   },
 ];

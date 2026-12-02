@@ -1,35 +1,37 @@
-export interface SocialLinkItem {
+export interface SocialChannel {
   id: 'github' | 'linkedin' | 'resume';
   label: string;
-  placeholderNote: string;
   url: string;
+  placeholder: string;
 }
 
-export const CONTACT_DATA = {
+export const SOCIAL_CONTACT_DATA = {
   heading: 'CONTACT',
-  subtitle: 'THE FINAL ASCENSION',
+  subheading: 'The Final Ascension',
   statement:
-    'Open to software engineering internships, full-stack systems architecture, and ambitious technical collaborations.',
+    'Available for software engineering roles, full-stack systems builds, and technical collaborations.',
   email: 'akshat.jain@example.com',
-  location: 'New Delhi, India — DTU Campus',
-  socialLinks: [
+  location: 'New Delhi, India · DTU',
+  /** Optional Formspree endpoint (e.g. https://formspree.io/f/xxxxxx). Falls back to mailto when empty. */
+  formspreeEndpoint: '',
+  channels: [
     {
       id: 'github' as const,
       label: 'GitHub',
-      placeholderNote: 'Set GitHub URL in src/data/socialLinks.ts',
       url: '',
+      placeholder: '[EDIT ME] Add GitHub URL in src/data/socialLinks.ts',
     },
     {
       id: 'linkedin' as const,
       label: 'LinkedIn',
-      placeholderNote: 'Set LinkedIn URL in src/data/socialLinks.ts',
       url: '',
+      placeholder: '[EDIT ME] Add LinkedIn URL in src/data/socialLinks.ts',
     },
     {
       id: 'resume' as const,
       label: 'Resume',
-      placeholderNote: 'Set Resume PDF URL in src/data/socialLinks.ts',
-      url: '',
+      url: './resume.pdf',
+      placeholder: 'Place resume.pdf in public/ or update src/data/socialLinks.ts',
     },
-  ] satisfies SocialLinkItem[],
+  ] satisfies SocialChannel[],
 };

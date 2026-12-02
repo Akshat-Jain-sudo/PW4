@@ -1,0 +1,28 @@
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.font-editorial {
+  font-family: var(--font-display);
+  letter-spacing: 0.02em;
+}
+
+.font-label {
+  font-family: var(--font-mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.body-copy {
+  font-family: var(--font-sans);
+  letter-spacing: 0.02em;
+  line-height: 1.68;
+}
+
+.engraved-text {
+  text-shadow:
+    1px 1px 0 var(--royal-black),
+    -1px -1px 0 var(--sheen-white);
+}

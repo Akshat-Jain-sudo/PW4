@@ -1,23 +1,27 @@
-import type { QualityProfile } from '../particles/types';
 import { ArchitecturalElements } from './ArchitecturalElements';
+import { GodRays } from './GodRays';
+import { GoldDust } from './GoldDust';
 import { RoyalLighting } from './RoyalLighting';
 
 interface RoyalEnvironmentProps {
-  quality: QualityProfile;
+  enableShadows: boolean;
+  enableReflections: boolean;
+  isReducedMotion: boolean;
   isTabHiddenRef: React.MutableRefObject<boolean>;
 }
 
 export function RoyalEnvironment({
-  quality,
+  enableShadows,
+  enableReflections,
+  isReducedMotion,
   isTabHiddenRef,
 }: RoyalEnvironmentProps) {
   return (
     <group>
-      <RoyalLighting enableShadows={quality.tier === 'desktop'} />
-      <ArchitecturalElements
-        enableReflections={quality.enableReflections}
-        isTabHiddenRef={isTabHiddenRef}
-      />
+      <RoyalLighting enableShadows={enableShadows} />
+      <ArchitecturalElements enableReflections={enableReflections} />
+      <GoldDust isTabHiddenRef={isTabHiddenRef} count={isReducedMotion ? 110 : 280} />
+      {!isReducedMotion && <GodRays isTabHiddenRef={isTabHiddenRef} />}
     </group>
   );
 }

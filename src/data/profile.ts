@@ -1,37 +1,35 @@
-export interface ProfileData {
+export interface ProfileContent {
   name: string;
-  roleTitle: string;
-  heroSummary: string;
-  awakeningNote: string;
+  subtitle: string;
+  tagline: string;
   aboutHeading: string;
   degree: string;
   university: string;
-  introduction: string[];
+  introParagraphs: string[];
   interests: string[];
-  technicalBackground: string;
-  /** Optional portrait URL for image-based particle silhouette sampling */
+  background: string;
+  /** Optional portrait URL for luminance-thresholded particle sampling */
   portraitImageUrl?: string;
 }
 
-export const PROFILE_DATA: ProfileData = {
+export const PROFILE_CONTENT: ProfileContent = {
   name: 'AKSHAT JAIN',
-  roleTitle: 'Software Developer | DTU IT Student',
-  heroSummary:
-    'Engineering scalable software systems, intelligent developer tools, and real-time interactive architectures with structural precision.',
-  awakeningNote: 'IMPERIAL CHAMBER // AWAKENING PARTICLE MATRIX',
+  subtitle: 'Software Developer · DTU IT Student',
+  tagline:
+    'Constructing resilient software systems, AI-assisted developer tooling, and real-time interactive architectures.',
   aboutHeading: 'ABOUT',
   degree: 'B.Tech Information Technology',
   university: 'Delhi Technological University',
-  introduction: [
-    'I am Akshat Jain, an Information Technology undergraduate at Delhi Technological University focused on full-stack engineering, core computer science, and algorithmic problem solving.',
-    'From AI-powered developer extensions to multi-platform shopping intelligence systems, I approach software as engineered architecture—disciplined under the hood and effortless to use.',
+  introParagraphs: [
+    'I am Akshat Jain, an Information Technology undergraduate at Delhi Technological University dedicated to engineering software where algorithmic discipline meets thoughtful system architecture.',
+    'From multi-platform commerce intelligence engines to AI-powered developer extensions, I build tools that turn complex workflows into structured, reliable experiences.',
   ],
   interests: [
     'Full-Stack Systems Architecture',
-    'Backend APIs & Data Engineering',
+    'Backend APIs & Distributed Data',
     'Applied Machine Learning',
     'Real-Time Graphics & WebGL',
   ],
-  technicalBackground:
-    'Strong foundation in C++, Python, JavaScript, Data Structures & Algorithms, DBMS, Operating Systems, and production web engineering across React, Node.js, PostgreSQL, and MongoDB.',
+  background:
+    'Grounded in C++, Python, JavaScript, Data Structures & Algorithms, DBMS, Operating Systems, and modern full-stack engineering across React, Node.js, PostgreSQL, and MongoDB.',
 };

@@ -1,53 +1,86 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import type { ParticleTransitionManager } from './transitions';
+import type { ParticleTransitionChoreographer } from './transitions';
 
 gsap.registerPlugin(ScrollTrigger);
 
-export interface ScrollChoreographyOptions {
+export interface ScrollChoreographyParams {
   reducedMotion: boolean;
-  transitionManager: ParticleTransitionManager;
+  choreographer: ParticleTransitionChoreographer;
   scrollVelocityRef: React.MutableRefObject<number>;
+  progressBarRef: React.RefObject<HTMLDivElement | null>;
   onEarlyScrollUnlock: () => void;
 }
 
-export function setupRoyalScrollChoreography(options: ScrollChoreographyOptions): {
-  scrollToElement: (el: HTMLElement) => void;
+export function initScrollChoreography(params: ScrollChoreographyParams): {
+  scrollToSection: (el: HTMLElement) => void;
   scrollToTop: (onComplete?: () => void) => void;
   cleanup: () => void;
 } {
-  const { reducedMotion, transitionManager, scrollVelocityRef, onEarlyScrollUnlock } = options;
+  const {
+    reducedMotion,
+    choreographer,
+    scrollVelocityRef,
+    progressBarRef,
+    onEarlyScrollUnlock,
+  } = params;
 
+  const scroller = document.documentElement;
   const lenis = reducedMotion
     ? null
     : new Lenis({
-        duration: 1.2,
+        duration: 1.18,
         easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
         smoothWheel: true,
         touchMultiplier: 1.35,
       });
+
+  if (lenis) {
+    ScrollTrigger.scrollerProxy(scroller, {
+      scrollTop(value?: number) {
+        if (typeof value === 'number') {
+          lenis.scrollTo(value, { immediate: true });
+        }
+        return lenis.scroll;
+      },
+      getBoundingClientRect() {
+        return {
+          top: 0,
+          left: 0,
+          width: window.innerWidth,
+          height: window.innerHeight,
+        };
+      },
+      pinType: 'fixed',
+    });
+
+    lenis.on('scroll', ScrollTrigger.update);
+  }
 
   const onTick = (time: number) => {
     lenis?.raf(time * 1000);
   };
 
   if (lenis) {
-    lenis.on('scroll', ScrollTrigger.update);
     gsap.ticker.add(onTick);
     gsap.ticker.lagSmoothing(0);
   }
 
-  const trigger = ScrollTrigger.create({
-    trigger: document.documentElement,
+  const masterTrigger = ScrollTrigger.create({
+    trigger: scroller,
     start: 'top top',
     end: 'bottom bottom',
     scrub: true,
     onUpdate: (self) => {
-      transitionManager.setScrollProgress(self.progress);
+      choreographer.setScrollProgress(self.progress);
       scrollVelocityRef.current = self.getVelocity() / 1800;
 
-      if (self.progress > 0.015 && transitionManager.getBootProgress() < 1) {
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${self.progress.toFixed(4)})`;
+      }
+
+      if (self.progress > 0.015 && choreographer.getBootProgress() < 1) {
         onEarlyScrollUnlock();
       }
     },
@@ -56,11 +89,11 @@ export function setupRoyalScrollChoreography(options: ScrollChoreographyOptions)
   ScrollTrigger.refresh();
 
   return {
-    scrollToElement: (el: HTMLElement) => {
+    scrollToSection: (el: HTMLElement) => {
       if (lenis) {
         lenis.scrollTo(el, { duration: 1.35 });
       } else {
-        el.scrollIntoView({ behavior: 'smooth' });
+        el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
       }
     },
     scrollToTop: (onComplete?: () => void) => {
@@ -72,7 +105,7 @@ export function setupRoyalScrollChoreography(options: ScrollChoreographyOptions)
       }
     },
     cleanup: () => {
-      trigger.kill();
+      masterTrigger.kill();
       if (lenis) {
         gsap.ticker.remove(onTick);
         lenis.destroy();

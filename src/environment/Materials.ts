@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { createSeededRng } from '../utils/prng';
+import { ROYAL_TOKENS } from '../utils/math';
+import { mulberry32 } from '../utils/seededRandom';
 
-export interface RoyalMaterialSet {
+export interface ImperialMaterials {
   darkMarble: THREE.MeshStandardMaterial;
+  floorStone: THREE.MeshStandardMaterial;
   brushedGold: THREE.MeshStandardMaterial;
   royalEmerald: THREE.MeshStandardMaterial;
-  floorStone: THREE.MeshStandardMaterial;
   dispose: () => void;
 }
 
@@ -15,7 +16,7 @@ function createMarbleMaps(): {
   bumpMap: THREE.CanvasTexture;
 } {
   const size = 512;
-  const rng = createSeededRng(9182);
+  const rng = mulberry32(9182);
 
   const colorCanvas = document.createElement('canvas');
   colorCanvas.width = size;
@@ -27,43 +28,43 @@ function createMarbleMaps(): {
   roughCanvas.height = size;
   const rCtx = roughCanvas.getContext('2d')!;
 
-  // Base dark obsidian marble
-  cCtx.fillStyle = '#0B0A09';
+  cCtx.fillStyle = ROYAL_TOKENS.bgPrimary;
   cCtx.fillRect(0, 0, size, size);
 
-  rCtx.fillStyle = '#555555';
+  rCtx.fillStyle = '#525252';
   rCtx.fillRect(0, 0, size, size);
 
-  // Subtle dark stone mottling
-  for (let i = 0; i < 65; i++) {
+  for (let i = 0; i < 60; i++) {
     const x = rng() * size;
     const y = rng() * size;
-    const radius = 35 + rng() * 90;
+    const radius = 32 + rng() * 88;
     const grad = cCtx.createRadialGradient(x, y, 2, x, y, radius);
-    grad.addColorStop(0, rng() > 0.5 ? 'rgba(24, 21, 17, 0.35)' : 'rgba(5, 5, 5, 0.45)');
-    grad.addColorStop(1, 'rgba(11, 10, 9, 0)');
+    grad.addColorStop(0, rng() > 0.5 ? ROYAL_TOKENS.bgSecondary : ROYAL_TOKENS.royalBlack);
+    grad.addColorStop(1, 'transparent');
+    cCtx.globalAlpha = 0.42;
     cCtx.fillStyle = grad;
     cCtx.fillRect(0, 0, size, size);
   }
+  cCtx.globalAlpha = 1;
 
-  // Fine mineral & muted gold-silver veins
-  for (let v = 0; v < 18; v++) {
+  for (let v = 0; v < 20; v++) {
     let x = rng() * size;
     let y = rng() * size;
-    const isGoldVein = v % 5 === 0;
-    cCtx.strokeStyle = isGoldVein
-      ? 'rgba(197, 161, 91, 0.14)'
-      : 'rgba(183, 181, 175, 0.08)';
-    cCtx.lineWidth = isGoldVein ? 1.1 : 0.8;
-    rCtx.strokeStyle = 'rgba(28, 28, 28, 0.5)';
+    const goldVein = v % 5 === 0;
+    cCtx.strokeStyle = goldVein ? ROYAL_TOKENS.goldShadow : ROYAL_TOKENS.silverMetal;
+    cCtx.globalAlpha = goldVein ? 0.16 : 0.08;
+    cCtx.lineWidth = goldVein ? 1.15 : 0.75;
+
+    rCtx.strokeStyle = '#1E1E1E';
+    rCtx.globalAlpha = 0.48;
     rCtx.lineWidth = 1.4;
 
     cCtx.beginPath();
     rCtx.beginPath();
     cCtx.moveTo(x, y);
     rCtx.moveTo(x, y);
-    for (let step = 0; step < 14; step++) {
-      x += (rng() - 0.35) * 48;
+    for (let s = 0; s < 14; s++) {
+      x += (rng() - 0.35) * 46;
       y += (rng() - 0.5) * 42;
       cCtx.lineTo(x, y);
       rCtx.lineTo(x, y);
@@ -71,6 +72,8 @@ function createMarbleMaps(): {
     cCtx.stroke();
     rCtx.stroke();
   }
+  cCtx.globalAlpha = 1;
+  rCtx.globalAlpha = 1;
 
   const map = new THREE.CanvasTexture(colorCanvas);
   const roughnessMap = new THREE.CanvasTexture(roughCanvas);
@@ -86,33 +89,33 @@ function createMarbleMaps(): {
   return { map, roughnessMap, bumpMap };
 }
 
-function createBrushedMetalMap(): THREE.CanvasTexture {
+function createAnisotropicBrushedMap(): THREE.CanvasTexture {
   const size = 256;
-  const rng = createSeededRng(4411);
+  const rng = mulberry32(4411);
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#484848';
+  ctx.fillStyle = '#505050';
   ctx.fillRect(0, 0, size, size);
 
   for (let y = 0; y < size; y++) {
-    const shade = Math.floor(55 + rng() * 45);
-    ctx.fillStyle = `rgb(${shade}, ${shade}, ${shade})`;
+    const lum = Math.floor(62 + rng() * 44);
+    ctx.fillStyle = `rgb(${lum}, ${lum}, ${lum})`;
     ctx.fillRect(0, y, size, 1);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 3);
+  tex.repeat.set(4, 4);
   return tex;
 }
 
-export function createRoyalMaterials(): RoyalMaterialSet {
+export function createImperialMaterials(): ImperialMaterials {
   const marble = createMarbleMaps();
-  const brushed = createBrushedMetalMap();
+  const brushed = createAnisotropicBrushedMap();
 
   const darkMarble = new THREE.MeshStandardMaterial({
     map: marble.map,
@@ -120,49 +123,50 @@ export function createRoyalMaterials(): RoyalMaterialSet {
     bumpMap: marble.bumpMap,
     bumpScale: 0.015,
     roughness: 0.36,
-    metalness: 0.16,
+    metalness: 0.18,
   });
 
   const floorStone = new THREE.MeshStandardMaterial({
     map: marble.map,
     roughnessMap: marble.roughnessMap,
     bumpMap: marble.bumpMap,
-    bumpScale: 0.01,
-    roughness: 0.22,
+    bumpScale: 0.012,
+    roughness: 0.24,
     metalness: 0.24,
   });
 
+  // Brushed antique gold: metalness >= 0.9, roughness 0.25-0.45, anisotropic brush map
   const brushedGold = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#C5A15B'),
+    color: new THREE.Color(ROYAL_TOKENS.goldAntique),
     roughnessMap: brushed,
     bumpMap: brushed,
-    bumpScale: 0.008,
-    roughness: 0.28,
-    metalness: 0.9,
+    bumpScale: 0.01,
+    roughness: 0.32,
+    metalness: 0.94,
   });
 
   const royalEmerald = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#075C43'),
-    emissive: new THREE.Color('#06382C'),
-    emissiveIntensity: 0.38,
-    roughness: 0.18,
-    metalness: 0.32,
+    color: new THREE.Color(ROYAL_TOKENS.emeraldRoyal),
+    emissive: new THREE.Color(ROYAL_TOKENS.emeraldDeep),
+    emissiveIntensity: 0.36,
+    roughness: 0.16,
+    metalness: 0.28,
   });
 
   return {
     darkMarble,
+    floorStone,
     brushedGold,
     royalEmerald,
-    floorStone,
     dispose: () => {
       marble.map.dispose();
       marble.roughnessMap.dispose();
       marble.bumpMap.dispose();
       brushed.dispose();
       darkMarble.dispose();
+      floorStone.dispose();
       brushedGold.dispose();
       royalEmerald.dispose();
-      floorStone.dispose();
     },
   };
 }

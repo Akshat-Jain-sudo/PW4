@@ -1,0 +1,28 @@
+:root {
+  /* Core Dark Royalty Palette */
+  --bg-primary: #080706;
+  --bg-secondary: #12100d;
+  --royal-black: #050505;
+  --gold-antique: #c5a15b;
+  --gold-champagne: #e4c98b;
+  --gold-shadow: #8a6b33;
+  --emerald-royal: #075c43;
+  --emerald-deep: #06382c;
+  --silver-metal: #b7b5af;
+  --text-primary: #f4efe5;
+  --text-secondary: #a49b8c;
+
+  /* Derived Surface & Hairline Tokens */
+  --surface-marble: rgba(18, 16, 13, 0.9);
+  --surface-abyss: rgba(5, 5, 5, 0.94);
+  --hairline-gold: rgba(197, 161, 91, 0.28);
+  --hairline-gold-bright: rgba(228, 201, 139, 0.55);
+  --hairline-silver: rgba(183, 181, 175, 0.14);
+  --hairline-emerald: rgba(7, 92, 67, 0.55);
+  --sheen-white: rgba(255, 255, 255, 0.06);
+
+  /* Typography */
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}

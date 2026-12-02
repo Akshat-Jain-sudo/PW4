@@ -1,138 +1,73 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { ParticleTransitionManager } from '../animations/transitions';
-import type { ImperialRecord } from '../data/achievements';
-import type { ProfileData } from '../data/profile';
-import type { ProjectItem } from '../data/projects';
-import type { SkillCategoryData } from '../data/skills';
-import { ParticleInteractionController } from './ParticleInteractionController';
-import { ParticleMorphController } from './ParticleMorphController';
-import { createRoyalParticleMaterial } from './ParticleShaderMaterial';
-import {
-  ParticleTargetGenerator,
-  sampleImageUrlSilhouette,
-} from './ParticleTargetGenerator';
-import type { MorphState, QualityProfile } from './types';
+import type { ParticleTransitionChoreographer } from '../animations/transitions';
+import type { EvaluatedTransition } from '../animations/transitions';
+import { PROFILE_CONTENT } from '../data/profile';
+import { PROJECTS_CONTENT } from '../data/projects';
+import { buildProfileSilhouetteFormation } from '../formations/profileSilhouette';
+import { buildProjectCardFormation } from '../formations/projectCards';
+import { usePortfolioStore } from '../store/usePortfolioStore';
+import { sampleImageUrlMask } from '../utils/canvasTextSampler';
+import { ROYAL_TOKENS } from '../utils/math';
+import type { ParticleEngine, QualitySettings } from './ParticleEngine';
 
-function createDeterministicSeeds(count: number): Float32Array {
-  const seeds = new Float32Array(count * 3);
-  let s = 149281;
-  const next = () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-  for (let i = 0; i < count; i++) {
-    const i3 = i * 3;
-    seeds[i3] = next();
-    seeds[i3 + 1] = next();
-    seeds[i3 + 2] = next();
-  }
-  return seeds;
-}
-
-export interface ParticleSystemProps {
-  profile: ProfileData;
-  skills: SkillCategoryData[];
-  projects: ProjectItem[];
-  achievementsHeading: string;
-  records: ImperialRecord[];
-  contactHeading: string;
-  quality: QualityProfile;
-  transitionManager: ParticleTransitionManager;
-  interactionController: ParticleInteractionController;
+interface ParticleSystemProps {
+  engine: ParticleEngine;
+  settings: QualitySettings;
+  choreographer: ParticleTransitionChoreographer;
   scrollVelocityRef: React.MutableRefObject<number>;
   isTabHiddenRef: React.MutableRefObject<boolean>;
-  onMorphFrame?: (state: MorphState) => void;
+  onEvaluatedFrame?: (snapshot: EvaluatedTransition) => void;
 }
 
 export function ParticleSystem({
-  profile,
-  skills,
-  projects,
-  achievementsHeading,
-  records,
-  contactHeading,
-  quality,
-  transitionManager,
-  interactionController,
+  engine,
+  settings,
+  choreographer,
   scrollVelocityRef,
   isTabHiddenRef,
-  onMorphFrame,
+  onEvaluatedFrame,
 }: ParticleSystemProps) {
   const { size, gl } = useThree();
   const pointsRef = useRef<THREE.Points>(null);
-  const goldLinesRef = useRef<THREE.LineSegments>(null);
-  const emeraldLinesRef = useRef<THREE.LineSegments>(null);
+  const goldArcsRef = useRef<THREE.LineSegments>(null);
+  const emeraldArcsRef = useRef<THREE.LineSegments>(null);
   const groupRef = useRef<THREE.Group>(null);
   const contactWaveFiredRef = useRef(false);
+  const loggedDevInfoRef = useRef('');
 
-  const { generator, buffers, skillEdges } = useMemo(() => {
-    const gen = new ParticleTargetGenerator(quality.particleCount);
-    const result = gen.generateAll({
-      profile,
-      skills,
-      projects,
-      achievementsHeading,
-      records,
-      contactHeading,
-    });
-    return { generator: gen, ...result };
-  }, [quality.particleCount, profile, skills, projects, achievementsHeading, records, contactHeading]);
+  const hoveredSkillId = usePortfolioStore((s) => s.hoveredSkillId);
+  const easterEgg = usePortfolioStore((s) => s.easterEgg);
 
-  const geometry = useMemo(() => {
-    const geom = new THREE.BufferGeometry();
-    const scatter = buffers.get('scatter')!;
-    const hero = buffers.get('hero')!;
-
-    geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(scatter.positions), 3));
-    geom.setAttribute('aFromPos', new THREE.BufferAttribute(new Float32Array(scatter.positions), 3));
-    geom.setAttribute('aToPos', new THREE.BufferAttribute(new Float32Array(hero.positions), 3));
-    geom.setAttribute('aFromColor', new THREE.BufferAttribute(new Float32Array(scatter.colors), 3));
-    geom.setAttribute('aToColor', new THREE.BufferAttribute(new Float32Array(hero.colors), 3));
-    geom.setAttribute('aFromSize', new THREE.BufferAttribute(new Float32Array(scatter.sizes), 1));
-    geom.setAttribute('aToSize', new THREE.BufferAttribute(new Float32Array(hero.sizes), 1));
-    geom.setAttribute('aFromRole', new THREE.BufferAttribute(new Float32Array(scatter.roles), 1));
-    geom.setAttribute('aToRole', new THREE.BufferAttribute(new Float32Array(hero.roles), 1));
-    geom.setAttribute(
-      'aSeed',
-      new THREE.BufferAttribute(createDeterministicSeeds(quality.particleCount), 3)
-    );
-
-    geom.computeBoundingSphere();
-    return geom;
-  }, [quality.particleCount, buffers]);
-
-  const { goldEdgeGeom, emeraldEdgeGeom } = useMemo(() => {
-    const goldEdges = skillEdges.filter((e) => e.accent === 'gold');
-    const emeraldEdges = skillEdges.filter((e) => e.accent === 'emerald');
-
-    const toGeom = (edges: typeof skillEdges) => {
-      const g = new THREE.BufferGeometry();
-      const arr = new Float32Array(edges.length * 6);
-      edges.forEach((edge, i) => {
+  // Build Skills network wireframe arcs & node sprite geometry
+  const { goldArcGeom, emeraldArcGeom } = useMemo(() => {
+    const toGeom = (accent: 'gold' | 'emerald') => {
+      const list = engine.skillArcs.filter((a) => a.accent === accent);
+      const arr = new Float32Array(list.length * 6);
+      list.forEach((arc, i) => {
         const i6 = i * 6;
-        arr[i6] = edge.from[0];
-        arr[i6 + 1] = edge.from[1];
-        arr[i6 + 2] = edge.from[2];
-        arr[i6 + 3] = edge.to[0];
-        arr[i6 + 4] = edge.to[1];
-        arr[i6 + 5] = edge.to[2];
+        arr[i6] = arc.from[0];
+        arr[i6 + 1] = arc.from[1];
+        arr[i6 + 2] = arc.from[2];
+        arr[i6 + 3] = arc.to[0];
+        arr[i6 + 4] = arc.to[1];
+        arr[i6 + 5] = arc.to[2];
       });
+      const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
       return g;
     };
-
     return {
-      goldEdgeGeom: toGeom(goldEdges),
-      emeraldEdgeGeom: toGeom(emeraldEdges),
+      goldArcGeom: toGeom('gold'),
+      emeraldArcGeom: toGeom('emerald'),
     };
-  }, [skillEdges]);
+  }, [engine]);
 
-  const goldLineMat = useMemo(
+  const goldArcMat = useMemo(
     () =>
       new THREE.LineBasicMaterial({
-        color: new THREE.Color('#C5A15B'),
+        color: new THREE.Color(ROYAL_TOKENS.goldAntique),
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -141,33 +76,33 @@ export function ParticleSystem({
     []
   );
 
-  const emeraldLineMat = useMemo(
+  const emeraldArcMat = useMemo(
     () =>
       new THREE.LineBasicMaterial({
-        color: new THREE.Color('#075C43'),
+        color: new THREE.Color(ROYAL_TOKENS.emeraldRoyal),
         transparent: true,
         opacity: 0,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       }),
     []
-  );
-
-  const particleMaterial = useMemo(() => {
-    const dpr = Math.min(gl.getPixelRatio(), quality.dpr[1]);
-    return createRoyalParticleMaterial(dpr, quality.sizeMultiplier);
-  }, [gl, quality.dpr, quality.sizeMultiplier]);
-
-  const morphController = useMemo(
-    () => new ParticleMorphController(geometry, buffers),
-    [geometry, buffers]
   );
 
   useEffect(() => {
+    return () => {
+      goldArcGeom.dispose();
+      emeraldArcGeom.dispose();
+      goldArcMat.dispose();
+      emeraldArcMat.dispose();
+    };
+  }, [goldArcGeom, emeraldArcGeom, goldArcMat, emeraldArcMat]);
+
+  // Load any custom user-provided portrait or project images asynchronously
+  useEffect(() => {
     let cancelled = false;
-    const loadImages = async () => {
-      if (profile.portraitImageUrl) {
-        const pts = await sampleImageUrlSilhouette(profile.portraitImageUrl, {
+    const load = async () => {
+      if (PROFILE_CONTENT.portraitImageUrl) {
+        const pts = await sampleImageUrlMask(PROFILE_CONTENT.portraitImageUrl, {
           centerX: -2.55,
           centerY: -0.15,
           worldWidth: 3.45,
@@ -175,15 +110,17 @@ export function ParticleSystem({
           seed: 2002,
         });
         if (!cancelled && pts) {
-          buffers.set('about', generator.generateAbout(profile, pts));
-          morphController.updateBuffers(buffers);
+          engine.updateCustomFormation(
+            'about',
+            buildProfileSilhouetteFormation(PROFILE_CONTENT, engine.particleCount, pts)
+          );
         }
       }
 
-      for (let i = 0; i < projects.length; i++) {
-        const proj = projects[i];
+      for (let i = 0; i < PROJECTS_CONTENT.length; i++) {
+        const proj = PROJECTS_CONTENT[i];
         if (!proj.imageUrl) continue;
-        const pts = await sampleImageUrlSilhouette(proj.imageUrl, {
+        const pts = await sampleImageUrlMask(proj.imageUrl, {
           centerX: -1.65,
           centerY: -0.56,
           worldWidth: 2.9,
@@ -191,35 +128,21 @@ export function ParticleSystem({
           seed: 4300 + i,
         });
         if (!cancelled && pts) {
-          const buf = generator.generateProject(proj, i, pts);
-          buffers.set(buf.id, buf);
-          morphController.updateBuffers(buffers);
+          const buf = buildProjectCardFormation(proj, i, engine.particleCount, pts);
+          engine.updateCustomFormation(buf.id, buf);
         }
       }
     };
-    void loadImages();
+    void load();
     return () => {
       cancelled = true;
     };
-  }, [profile, projects, generator, buffers, morphController]);
+  }, [engine]);
 
+  // Enforce renderer pixel ratio cap <= 1.75
   useEffect(() => {
-    return () => {
-      geometry.dispose();
-      particleMaterial.dispose();
-      goldEdgeGeom.dispose();
-      emeraldEdgeGeom.dispose();
-      goldLineMat.dispose();
-      emeraldLineMat.dispose();
-    };
-  }, [
-    geometry,
-    particleMaterial,
-    goldEdgeGeom,
-    emeraldEdgeGeom,
-    goldLineMat,
-    emeraldLineMat,
-  ]);
+    gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  }, [gl]);
 
   const targetZRef = useRef(9.6);
   useEffect(() => {
@@ -232,108 +155,131 @@ export function ParticleSystem({
     if (isTabHiddenRef.current) return;
 
     const elapsed = state.clock.getElapsedTime();
-    const snapshot = transitionManager.evaluate();
+    const snapshot = choreographer.evaluate();
 
-    morphController.setFormationPair(snapshot.fromId, snapshot.toId);
+    engine.morphController.morphTo(snapshot.fromId, snapshot.toId, snapshot.morph);
 
-    // Final Ascension celebratory golden wave when Contact structure locks in
-    const contactAssembly = snapshot.morphState.sectionAssembly.contact;
-    if (contactAssembly > 0.9 && !contactWaveFiredRef.current) {
+    // Log renderer.info in dev when active target changes to verify constant particle count
+    if (import.meta.env.DEV && loggedDevInfoRef.current !== snapshot.toId) {
+      loggedDevInfoRef.current = snapshot.toId;
+      console.debug('[ParticleEngine]', {
+        formation: `${snapshot.fromId} -> ${snapshot.toId}`,
+        particleCount: engine.particleCount,
+        geometries: gl.info.memory.geometries,
+        programs: gl.info.programs?.length ?? 0,
+      });
+    }
+
+    // Final Ascension: golden energy wave through the whole contact seal
+    const contactAssembly = snapshot.sectionAssembly.contact;
+    if (contactAssembly >= 0.9 && !contactWaveFiredRef.current) {
       contactWaveFiredRef.current = true;
-      interactionController.triggerEnergyWave({
+      engine.interactionController.triggerPulse({
         origin: [0, -0.15, 0.25],
-        strength: 1.2,
+        strength: 1.25,
         tone: 'gold',
       });
     } else if (contactAssembly < 0.3) {
       contactWaveFiredRef.current = false;
     }
 
-    const wave = interactionController.step(
+    const wave = engine.interactionController.step(
       delta,
-      elapsed,
       state.camera,
-      quality.tier !== 'reduced'
+      !settings.reducedMotion
     );
 
-    const ptsMat = pointsRef.current?.material as THREE.ShaderMaterial | undefined;
-    if (ptsMat) {
-      const u = ptsMat.uniforms;
-      u.uTime.value = elapsed;
-      u.uMorph.value = snapshot.morph;
-      u.uScatterFactor.value = snapshot.scatterFactor;
-      u.uTurbulence.value = quality.tier === 'reduced' ? 0.15 : 1.0;
-      u.uMouseWorld.value.set(
-        interactionController.pointer.worldX,
-        interactionController.pointer.worldY,
-        interactionController.pointer.worldZ
-      );
-      u.uMouseActive.value = interactionController.pointer.active;
-      u.uInteractionMode.value = interactionController.pointer.mode === 'repel' ? 1.0 : -1.0;
-      u.uWaveTime.value = wave.waveTime;
-      u.uWaveOrigin.value.copy(wave.waveOrigin);
-      u.uWaveStrength.value = wave.waveStrength;
-      u.uWaveColorMix.value = wave.waveColorMix;
-      u.uShineProgress.value = wave.shineProgress;
-      u.uScrollVelocity.value = scrollVelocityRef.current;
+    engine.updateShaderUniforms({
+      elapsed,
+      morph: snapshot.morph,
+      burst: snapshot.burst,
+      scatterFactor: snapshot.scatterFactor,
+      turbulence: settings.reducedMotion ? 0.12 : 1.0,
+      waveT: wave.waveT,
+      waveStrength: wave.waveStrength,
+      waveColorMix: wave.waveColorMix,
+      waveOrigin: wave.waveOrigin,
+      shineProgress: wave.shineProgress,
+      cardAttractStrength: wave.cardAttractStrength,
+      scrollVelocity: scrollVelocityRef.current,
+    });
+
+    const skillsAssembly = snapshot.sectionAssembly.skills;
+    const arcAlpha = Math.max(0, (skillsAssembly - 0.35) / 0.65);
+
+    if (goldArcsRef.current) {
+      (goldArcsRef.current.material as THREE.LineBasicMaterial).opacity = arcAlpha * 0.32;
+      goldArcsRef.current.visible = arcAlpha > 0.02;
+    }
+    if (emeraldArcsRef.current) {
+      (emeraldArcsRef.current.material as THREE.LineBasicMaterial).opacity = arcAlpha * 0.45;
+      emeraldArcsRef.current.visible = arcAlpha > 0.02;
     }
 
-    const skillsAssembly = snapshot.morphState.sectionAssembly.skills;
-    const edgeOpacity = Math.max(0, (skillsAssembly - 0.35) / 0.65);
+    // Camera easing: hovered skill node focus, Konami 3s throne-room flythrough, or gentle ±0.3 parallax
+    let targetCamX = 0;
+    let targetCamY = 0;
+    let targetCamZ = targetZRef.current;
 
-    const gMat = goldLinesRef.current?.material as THREE.LineBasicMaterial | undefined;
-    if (goldLinesRef.current && gMat) {
-      gMat.opacity = edgeOpacity * 0.34;
-      goldLinesRef.current.visible = gMat.opacity > 0.01;
+    if (easterEgg === 'konami') {
+      targetCamX = Math.sin(elapsed * 1.4) * 3.2;
+      targetCamY = 0.8 + Math.cos(elapsed * 1.1) * 0.6;
+      targetCamZ = 4.2;
+    } else if (hoveredSkillId && skillsAssembly > 0.5) {
+      const node = engine.skillNodes.find((n) => n.id.startsWith(hoveredSkillId));
+      if (node) {
+        targetCamX = node.position[0] * 0.24;
+        targetCamY = node.position[1] * 0.24;
+        targetCamZ = targetZRef.current - 0.65;
+      }
+    } else if (!settings.reducedMotion) {
+      const parallax = settings.tier === 'mobile' ? 0.14 : 0.3;
+      targetCamX =
+        engine.interactionController.ndcX * parallax + Math.sin(elapsed * 0.18) * 0.12;
+      targetCamY =
+        engine.interactionController.ndcY * parallax * 0.65 + Math.cos(elapsed * 0.14) * 0.08;
     }
-
-    const eMat = emeraldLinesRef.current?.material as THREE.LineBasicMaterial | undefined;
-    if (emeraldLinesRef.current && eMat) {
-      eMat.opacity = edgeOpacity * 0.45;
-      emeraldLinesRef.current.visible = eMat.opacity > 0.01;
-    }
-
-    // Cinematic royal chamber camera motion & parallax
-    const parallaxScale = quality.tier === 'mobile' ? 0.18 : 0.46;
-    const driftX = quality.tier === 'reduced' ? 0 : Math.sin(elapsed * 0.18) * 0.14;
-    const driftY = quality.tier === 'reduced' ? 0 : Math.cos(elapsed * 0.14) * 0.08;
-    const targetCamX = interactionController.pointer.ndcX * parallaxScale + driftX;
-    const targetCamY = interactionController.pointer.ndcY * parallaxScale * 0.6 + driftY;
 
     state.camera.position.x += (targetCamX - state.camera.position.x) * Math.min(1, delta * 3.2);
     state.camera.position.y += (targetCamY - state.camera.position.y) * Math.min(1, delta * 3.2);
-    state.camera.position.z +=
-      (targetZRef.current - state.camera.position.z) * Math.min(1, delta * 5.5);
-    state.camera.lookAt(0, 0, -1.5);
+    state.camera.position.z += (targetCamZ - state.camera.position.z) * Math.min(1, delta * 3.5);
+    state.camera.lookAt(0, 0, -1.2);
 
     if (groupRef.current) {
-      groupRef.current.rotation.y =
-        interactionController.pointer.ndcX * 0.032 * (quality.tier === 'reduced' ? 0 : 1);
-      groupRef.current.rotation.x =
-        -interactionController.pointer.ndcY * 0.022 * (quality.tier === 'reduced' ? 0 : 1);
+      if (easterEgg === 'shield') {
+        groupRef.current.rotation.z += delta * 2.2;
+      } else {
+        groupRef.current.rotation.z += (0 - groupRef.current.rotation.z) * Math.min(1, delta * 4);
+      }
+      groupRef.current.rotation.y = settings.reducedMotion
+        ? 0
+        : engine.interactionController.ndcX * 0.028;
+      groupRef.current.rotation.x = settings.reducedMotion
+        ? 0
+        : -engine.interactionController.ndcY * 0.02;
     }
 
-    onMorphFrame?.(snapshot.morphState);
+    onEvaluatedFrame?.(snapshot);
   });
 
   return (
     <group ref={groupRef}>
       <points
         ref={pointsRef}
-        geometry={geometry}
-        material={particleMaterial}
+        geometry={engine.geometry}
+        material={engine.material}
         frustumCulled={false}
       />
       <lineSegments
-        ref={goldLinesRef}
-        geometry={goldEdgeGeom}
-        material={goldLineMat}
+        ref={goldArcsRef}
+        geometry={goldArcGeom}
+        material={goldArcMat}
         visible={false}
       />
       <lineSegments
-        ref={emeraldLinesRef}
-        geometry={emeraldEdgeGeom}
-        material={emeraldLineMat}
+        ref={emeraldArcsRef}
+        geometry={emeraldArcGeom}
+        material={emeraldArcMat}
         visible={false}
       />
     </group>
