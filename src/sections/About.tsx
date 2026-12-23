@@ -12,6 +12,7 @@ interface AboutProps {
   webglSupported: boolean;
   sectionRef: React.RefObject<HTMLElement | null>;
   stageRef: React.RefObject<HTMLDivElement | null>;
+  portraitRef: React.RefObject<HTMLDivElement | null>;
 }
 
 function TypewriterCopy({
@@ -60,6 +61,7 @@ export function About({
   webglSupported,
   sectionRef,
   stageRef,
+  portraitRef,
 }: AboutProps) {
   const settled = usePortfolioStore((s) => s.settledSections.about);
   const instant = reducedMotion || !webglSupported;
@@ -73,8 +75,59 @@ export function About({
     >
       <div className="story-sticky-stage">
         <div className="story-container editorial-two-col">
-          {/* Left column open for particle-built ABOUT heading + profile silhouette */}
-          <div className="silhouette-corridor" />
+          {/* Left column: particles form ABOUT + portrait silhouette first, then engraved portrait resolves */}
+          <div
+            className="silhouette-corridor"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingTop: '5rem',
+            }}
+          >
+            {PROFILE_CONTENT.portraitImageUrl && (
+              <div
+                ref={portraitRef}
+                className="particle-reveal-center"
+                style={{ width: 'min(285px, 76vw)' }}
+              >
+                <EngravedCard style={{ padding: '0.55rem' }}>
+                  <div
+                    style={{
+                      position: 'relative',
+                      aspectRatio: '3 / 4',
+                      overflow: 'hidden',
+                      background: 'var(--royal-black)',
+                    }}
+                  >
+                    <img
+                      src={PROFILE_CONTENT.portraitImageUrl}
+                      alt={`${PROFILE_CONTENT.name} portrait`}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        objectPosition: 'center top',
+                        display: 'block',
+                        filter: 'contrast(1.06) saturate(0.86) brightness(0.92)',
+                      }}
+                    />
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        pointerEvents: 'none',
+                        background:
+                          'radial-gradient(circle at 50% 38%, transparent 45%, rgba(8, 7, 6, 0.72) 100%)',
+                        boxShadow: 'inset 0 0 24px rgba(8, 7, 6, 0.85)',
+                      }}
+                    />
+                  </div>
+                </EngravedCard>
+              </div>
+            )}
+          </div>
 
           <div ref={stageRef} className="particle-reveal">
             <EngravedCard style={{ padding: '1.85rem' }}>

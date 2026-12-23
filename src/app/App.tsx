@@ -88,6 +88,7 @@ export function App() {
 
   const heroStageRef = useRef<HTMLDivElement | null>(null);
   const aboutStageRef = useRef<HTMLDivElement | null>(null);
+  const aboutPortraitRef = useRef<HTMLDivElement | null>(null);
   const skillsStageRef = useRef<HTMLDivElement | null>(null);
   const projectsStageRef = useRef<HTMLDivElement | null>(null);
   const projectVisualRef = useRef<HTMLDivElement | null>(null);
@@ -216,6 +217,7 @@ export function App() {
       [
         heroStageRef.current,
         aboutStageRef.current,
+        aboutPortraitRef.current,
         skillsStageRef.current,
         projectsStageRef.current,
         projectVisualRef.current,
@@ -374,6 +376,7 @@ export function App() {
       const a = snapshot.sectionAssembly;
       setVar(heroStageRef.current, a.hero);
       setVar(aboutStageRef.current, a.about);
+      setVar(aboutPortraitRef.current, Math.max(0, (a.about - 0.56) / 0.44));
       setVar(skillsStageRef.current, a.skills);
       setVar(projectsStageRef.current, a.projects);
       setVar(projectVisualRef.current, Math.max(0, (a.projects - 0.56) / 0.44));
@@ -532,6 +535,7 @@ export function App() {
           webglSupported={webglSupported}
           sectionRef={aboutSectionRef}
           stageRef={aboutStageRef}
+          portraitRef={aboutPortraitRef}
         />
 
         <Skills

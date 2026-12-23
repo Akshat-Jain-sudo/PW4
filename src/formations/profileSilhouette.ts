@@ -85,11 +85,11 @@ export function buildProfileSilhouetteFormation(
   pts.push(
     ...sampleChamferedCardPoints({
       centerX: -2.55,
-      centerY: -0.15,
+      centerY: -0.22,
       centerZ: -0.12,
-      width: 3.85,
-      height: 3.95,
-      chamfer: 0.45,
+      width: 3.5,
+      height: 4.05,
+      chamfer: 0.38,
       edgeDensity: 96,
       seed: 2003,
       role: 0.68,

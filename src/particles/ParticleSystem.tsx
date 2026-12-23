@@ -104,10 +104,11 @@ export function ParticleSystem({
       if (PROFILE_CONTENT.portraitImageUrl) {
         const pts = await sampleImageUrlMask(PROFILE_CONTENT.portraitImageUrl, {
           centerX: -2.55,
-          centerY: -0.15,
-          worldWidth: 3.45,
-          worldHeight: 3.55,
+          centerY: -0.22,
+          worldWidth: 3.15,
+          worldHeight: 3.75,
           seed: 2002,
+          portraitMode: true,
         });
         if (!cancelled && pts) {
           engine.updateCustomFormation(

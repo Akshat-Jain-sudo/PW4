@@ -1,3 +1,5 @@
+import portraitImg from '../assets/images/akshat-portrait.jpg';
+
 export interface ProfileContent {
   name: string;
   subtitle: string;
@@ -32,4 +34,5 @@ export const PROFILE_CONTENT: ProfileContent = {
   ],
   background:
     'Grounded in C++, Python, JavaScript, Data Structures & Algorithms, DBMS, Operating Systems, and modern full-stack engineering across React, Node.js, PostgreSQL, and MongoDB.',
+  portraitImageUrl: portraitImg,
 };

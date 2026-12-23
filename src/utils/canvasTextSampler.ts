@@ -288,6 +288,106 @@ export function sampleChamferedCardPoints(options: {
   return points;
 }
 
+function samplePortraitSobelPoints(
+  img: HTMLImageElement,
+  options: {
+    centerX: number;
+    centerY: number;
+    worldWidth: number;
+    worldHeight: number;
+    seed: number;
+  }
+): SampledPoint[] {
+  const { centerX, centerY, worldWidth, worldHeight, seed } = options;
+  const w = 240;
+  const h = 300;
+  const ctx = getCanvas2D(w, h);
+
+  // Center-crop / cover preserve natural portrait proportions
+  const imgAspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+  const targetAspect = w / h;
+  let sx = 0;
+  let sy = 0;
+  let sw = img.naturalWidth;
+  let sh = img.naturalHeight;
+  if (imgAspect > targetAspect) {
+    sw = img.naturalHeight * targetAspect;
+    sx = (img.naturalWidth - sw) * 0.5;
+  } else {
+    sh = img.naturalWidth / targetAspect;
+    sy = (img.naturalHeight - sh) * 0.2;
+  }
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const lum = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const p = i * 4;
+    lum[i] = (data[p] * 0.299 + data[p + 1] * 0.587 + data[p + 2] * 0.114) / 255;
+  }
+
+  const rng = mulberry32(seed);
+  const pts: SampledPoint[] = [];
+  const step = 2;
+
+  for (let y = step; y < h - step; y += step) {
+    for (let x = step; x < w - step; x += step) {
+      const idx = y * w + x;
+      // Elliptical subject focus centered slightly above midline (head & torso)
+      const nx = (x / w - 0.5) * 2.0;
+      const ny = (y / h - 0.44) * 1.85;
+      const radial = Math.hypot(nx * 1.15, ny * 0.92);
+      if (radial > 1.12) continue;
+
+      const subjectMask = Math.max(0, 1 - Math.pow(radial / 1.12, 2.2));
+      const gx =
+        -lum[(y - 1) * w + (x - 1)] +
+        lum[(y - 1) * w + (x + 1)] -
+        2 * lum[y * w + (x - 1)] +
+        2 * lum[y * w + (x + 1)] -
+        lum[(y + 1) * w + (x - 1)] +
+        lum[(y + 1) * w + (x + 1)];
+      const gy =
+        -lum[(y - 1) * w + (x - 1)] -
+        2 * lum[(y - 1) * w + x] -
+        lum[(y - 1) * w + (x + 1)] +
+        lum[(y + 1) * w + (x - 1)] +
+        2 * lum[(y + 1) * w + x] +
+        lum[(y + 1) * w + (x + 1)];
+
+      const edge = Math.min(1, Math.hypot(gx, gy) * 1.35);
+      const l = lum[idx];
+      const isStrongEdge = edge > 0.22;
+
+      if (!isStrongEdge && rng() > 0.28 * subjectMask) continue;
+      if (isStrongEdge && rng() > 0.88 * (0.45 + 0.55 * subjectMask)) continue;
+
+      const col = isStrongEdge
+        ? l > 0.55
+          ? ROYAL_RGB.goldChampagne
+          : ROYAL_RGB.goldAntique
+        : l > 0.62
+          ? ROYAL_RGB.goldChampagne
+          : l > 0.32
+            ? ROYAL_RGB.silverMetal
+            : ROYAL_RGB.emeraldRoyal;
+
+      pts.push({
+        x: centerX + (x / w - 0.5) * worldWidth + (rng() - 0.5) * 0.014,
+        y: centerY - (y / h - 0.5) * worldHeight + (rng() - 0.5) * 0.014,
+        z: (edge * 0.28 + (l - 0.45) * 0.16) + (rng() - 0.5) * 0.08,
+        r: col[0],
+        g: col[1],
+        b: col[2],
+        size: isStrongEdge ? 1.28 + rng() * 0.42 : 0.78 + rng() * 0.35,
+        role: isStrongEdge ? 0.98 : 0.74,
+      });
+    }
+  }
+
+  return pts;
+}
+
 export async function sampleImageUrlMask(
   url: string,
   options: {
@@ -296,12 +396,18 @@ export async function sampleImageUrlMask(
     worldWidth: number;
     worldHeight: number;
     seed: number;
+    portraitMode?: boolean;
   }
 ): Promise<SampledPoint[] | null> {
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
+      if (options.portraitMode) {
+        const pts = samplePortraitSobelPoints(img, options);
+        resolve(pts.length > 80 ? pts : null);
+        return;
+      }
       const size = 280;
       const ctx = getCanvas2D(size, size);
       ctx.drawImage(img, 0, 0, size, size);
