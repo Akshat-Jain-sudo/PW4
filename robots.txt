@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://akshat-jain-sudo.github.io/PW4/sitemap.xml
